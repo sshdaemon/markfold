@@ -32,11 +32,11 @@ flowchart TB
 | Part | Runs | Job |
 |---|---|---|
 | Popup | when the toolbar button or shortcut is pressed | refreshes the index, searches it, opens a doc in a tab |
-| Settings | on its own page | stores the folder and rebuilds the index on request |
+| Settings | on its own page | keeps the list of folders, with a folder chooser, and rebuilds the indexes on request |
 | Background | when a viewer sends a message | reads the file of the page that asked |
 | Viewer | on every `file://` page ending in `.md` or `.markdown`, in lower, upper or title case | replaces Chrome's plain-text view with the rendered doc |
-| Doc index | IndexedDB of the extension | every doc with its title, headings and full text |
-| Settings store | `chrome.storage.local` | the folder, and whether the outline is hidden |
+| Doc index | IndexedDB of the extension | per folder, every doc with its title, headings and full text |
+| Settings store | `chrome.storage.local` | the folders, and whether the outline is hidden |
 
 The popup and the viewer never talk to each other. The popup opens a plain `file://` address in a tab, and the viewer runs there because the address matches its pattern. A file dragged into Chrome is rendered the same way.
 
@@ -44,7 +44,7 @@ The popup and the viewer never talk to each other. The popup opens a plain `file
 
 An extension has no file system API of its own. What it does have, once **Allow access to file URLs** is on and `file:///*` is among its host permissions, is `fetch` on `file://` addresses from its own pages and its service worker. Everything is built on that one call (`src/shared/read.ts`).
 
-Files are read with `fetch(url)` and `response.text()`, which always decodes as UTF-8. Each read has a four-second timeout: a folder the browser may not open, such as one without read permission, otherwise leaves the request pending for ever.
+Files are read with `fetch(url)` and `response.text()`, which always decodes as UTF-8. Each read has a four-second timeout. For a folder without read permission Chrome behaves in one of two ways, and which one is not predictable: it leaves the request pending for ever, or it answers with an empty listing. The timeout covers the first case.
 
 Folders are read the same way. For a `file://` address that is a folder, Chrome answers with its own directory page, and that page holds one script call per entry:
 
@@ -52,20 +52,28 @@ Folders are read the same way. For a `file://` address that is a folder, Chrome 
 <script>addRow("notes.md","notes.md",0,1204,"1.2 kB",1764859000,"12/4/26, 3:16:40 PM");</script>
 ```
 
-The arguments are the name, the name encoded for a URL, a folder flag, the size, the size as text, the modified time and the modified time as text. `parseListing` in `src/shared/listing.ts` pulls these rows out with a regular expression and parses the arguments as a JSON array. `findMarkdownFiles` walks the tree one level at a time, reading all the folders of a level in parallel, and stops after eight levels. Hidden entries and `node_modules` are not entered. If the folder itself cannot be read the walk fails, and the popup says so. A folder below it that cannot be read is skipped and counted, and the popup shows the count in its status line.
+The arguments are the name, the name encoded for a URL, a folder flag, the size, the size as text, the modified time and the modified time as text. `parseListing` in `src/shared/listing.ts` pulls these rows out with a regular expression and parses the arguments as a JSON array. `findMarkdownFiles` walks the tree one level at a time, reading all the folders of a level in parallel, and stops after eight levels. Hidden entries and `node_modules` are not entered. If the folder itself cannot be read the walk fails, and the popup says so. A folder below it whose read fails or times out is skipped and counted, and the popup shows the count in its status line. When Chrome answers with an empty listing instead, the folder simply looks empty. Either way the walk finishes and no docs come from that folder.
 
 This format is not a documented interface. It has been stable for many years, but if Chrome changes it the listing comes back empty, the unit test for `parseListing` still passes and the browser test fails. That is the place to look.
 
 Two alternatives were set aside:
 
-- **The folder picker** (`showDirectoryPicker`). It is a documented API, but the grant has to be confirmed again after a browser restart, and a picked folder does not reveal its path, so the links to open docs would still need the path typed in.
+- **The folder picker** (`showDirectoryPicker`). It is a documented API, but the grant has to be confirmed again after a browser restart, and a picked folder does not reveal its path, so the links to open docs could not be built from it.
 - **A native messaging host.** It can do anything, but needs a program installed outside the browser.
+
+## Choosing folders
+
+The list of folders is an array of paths in `chrome.storage.local`. A single folder stored by an earlier version is read as a list of one.
+
+Because the system folder dialog hides the path, the settings page has its own chooser (`src/options/browse.ts`), a `<dialog>` over the same listing reader the index uses. It reads the listing of the current folder, shows its subfolders as buttons, and reads again on each click. A folder that cannot be read leaves the chooser where it was, with a message. It opens beside the first folder in the list, or at `/Users` or `/home`, since an extension cannot ask where the home folder is.
+
+A folder is stored only after its first index was built, so the list never holds a path that cannot be read. The settings page runs one change to the list at a time and disables its controls meanwhile, because each change reads the list, waits for a folder read and writes the list back. In the chooser only the answer to the latest click counts, and **Use this folder** is disabled until a listing is shown. `overlappingRoot` in `src/shared/settings.ts` refuses a folder equal to, inside or around one already listed.
 
 ## The index
 
-The index is one object, `{ root, files }`, stored under a single key in IndexedDB (`src/shared/index-store.ts`). Each file entry holds the path below the folder, its `file://` address, size, modified time, title, headings and full text. IndexedDB is used rather than `chrome.storage` because the object runs to several megabytes.
+Each folder has its own index, one object `{ root, files }` stored in IndexedDB under the key `index:` plus the folder's path (`src/shared/index-store.ts`). Each file entry holds the path below the folder, its `file://` address, size, modified time, title, headings and full text. IndexedDB is used rather than `chrome.storage` because the objects run to several megabytes. Adding, removing or rebuilding in settings deletes every stored index that no longer belongs to a listed folder, which also clears the single index an earlier version kept. A rebuild overwrites each folder's index only after reading it, so a folder that cannot be read at that moment keeps its last one.
 
-Opening the popup does this:
+Opening the popup does this, for all folders in parallel:
 
 1. Load the stored index and show it at once.
 2. List the folder again.
@@ -75,7 +83,9 @@ Opening the popup does this:
 
 Steps 2 and 3 are `buildIndex`, which takes the reader as a parameter and touches no storage, so the unit tests run it against a fake disk.
 
-A stored index built for a different folder is ignored. Deleted files drop out because the new index is built from the listing, not from the old index.
+Deleted files drop out because the new index is built from the listing, not from the old index. If a folder itself cannot be read, its stored index is still searched and the status line names the folder.
+
+With more than one folder, each gets a short label: the last part of its path, with parent parts added until two folders of the same name differ (`folderLabels`). The label leads the folder line of each result and is part of what the search matches.
 
 There is no background indexing and no file watching. The popup does the work when it opens, and step 1 keeps it instant.
 
@@ -88,7 +98,7 @@ There is no background indexing and no file watching. The popup does the work wh
 1. Split the query on whitespace into lower-case words.
 2. For each doc and each word, find the best part the word occurs in. The parts and their points are: file name 100, folder 60, title 50, headings 30, text 10.
 3. A doc with a word that occurs nowhere is dropped.
-4. The doc's score is the sum over the words, minus 15 if it is under the `archive` folder.
+4. The doc's score is the sum over the words, minus 15 if it is under an `archive` folder at the top of its searched folder.
 5. Sort by score, then by modified time, newest first.
 
 The points are spaced so that the best part of one word decides the order before the archive penalty does: an archived file-name match (85) still beats a live title match (50).
@@ -168,13 +178,13 @@ Every two seconds, if the tab is visible and no render is running, the viewer as
 ## Tests
 
 - **Unit tests** (`test/`) cover the code with no browser in it: listing parsing and the folder walk with a fake reader, the index refresh rules, headings, search ranking and snippets, match highlighting, anchors, and path handling.
-- **The browser test** (`e2e/smoke.test.mjs`) loads `dist` into Chromium with a temporary profile and a copy of `e2e/fixtures/docs`. It sets the folder on the settings page, searches in the popup, opens a doc, and checks rendering, diagrams, sanitizing, zoom, the outline, reload, links, and a refresh over changed, deleted and unreadable entries. An extension loaded from the command line gets file access without the toggle, which is what makes this possible.
+- **The browser test** (`e2e/smoke.test.mjs`) loads `dist` into Chromium with a temporary profile and a copy of `e2e/fixtures/docs`. It adds folders on the settings page by path and through the chooser, searches in the popup, opens a doc, and checks rendering, diagrams, sanitizing, zoom, the outline, reload, links, and a refresh over changed, deleted and unreadable entries. An extension loaded from the command line gets file access without the toggle, which is what makes this possible.
 
 ## Permissions
 
 | Permission | Used for |
 |---|---|
 | `file:///*` host access | listing the folder and reading files |
-| `storage` | the folder and the outline setting |
+| `storage` | the folders and the outline setting |
 
 Opening a tab needs no permission. There is no `tabs`, `scripting` or network access.

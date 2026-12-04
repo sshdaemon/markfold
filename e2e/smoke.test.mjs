@@ -15,16 +15,36 @@ const FIXTURES = join(import.meta.dirname, 'fixtures', 'docs');
 
 let context;
 let page;
+let base;
 let docs;
+let moreDocs;
 let extensionUrl;
 let profile;
+
+/** Waits for the popup's status line to read one of these, and says what it read if it never does. */
+async function popupStatus(...texts) {
+  const isOneOf = (wanted) => wanted.includes(document.getElementById('status').textContent);
+  try {
+    await page.waitForFunction(isOneOf, texts, { timeout: 15000 });
+  } catch {
+    assert.equal(await page.textContent('#status'), texts.join(' or '));
+  }
+}
+
+// For a folder without read permission Chrome either leaves the request pending,
+// which the read timeout turns into a skipped folder, or answers with an empty
+// listing. Which one is not predictable, so the tests below accept both.
 
 const rendered = () => page.waitForFunction(() => /mf-(ready|raw)/.test(document.documentElement.className));
 
 before(async () => {
   profile = await mkdtemp(join(tmpdir(), 'markfold-profile-'));
-  docs = await realpath(await mkdtemp(join(tmpdir(), 'markfold-docs-')));
+  base = await realpath(await mkdtemp(join(tmpdir(), 'markfold-docs-')));
+  docs = join(base, 'docs');
+  moreDocs = join(base, 'more-docs');
   await cp(FIXTURES, docs, { recursive: true });
+  await mkdir(join(moreDocs, 'inner'), { recursive: true });
+  await writeFile(join(moreDocs, 'extra.md'), '# Extra\n');
   context = await chromium.launchPersistentContext(profile, {
     ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
     headless: false,
@@ -40,36 +60,54 @@ before(async () => {
 after(async () => {
   await context?.close();
   await rm(profile, { recursive: true, force: true });
-  await rm(docs, { recursive: true, force: true });
+  await rm(base, { recursive: true, force: true });
 });
 
 test('the popup asks for a folder until one is set', async () => {
   await page.goto(`${extensionUrl}popup.html`);
   await page.waitForSelector('#notice:not([hidden])');
-  assert.match(await page.textContent('#notice'), /Choose the folder to search/);
+  assert.match(await page.textContent('#notice'), /Add a folder to search/);
 });
 
-test('the settings page saves the folder and indexes it', async () => {
+const statusStarts = (text) =>
+  page.waitForFunction((start) => document.getElementById('status').textContent.startsWith(start), text);
+
+const folderRows = () => page.locator('#folders li').allInnerTexts();
+
+test('the settings page adds a typed folder once it has been read', async () => {
   await page.goto(`${extensionUrl}options.html`);
-  await page.fill('#root', `${docs}/`);
-  await page.click('#save');
-  await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('Indexed'));
-  assert.equal(await page.textContent('#status'), `Indexed 3 docs in ${docs}.`);
-  assert.equal(await page.inputValue('#root'), docs);
+  assert.deepEqual(await folderRows(), ['No folders yet.']);
+  await page.fill('#path', `${docs}/`);
+  await page.click('#add');
+  await statusStarts('Added');
+  assert.equal(await page.textContent('#status'), `Added ${docs}: 3 docs.`);
+  assert.equal(await page.inputValue('#path'), '');
+  assert.equal(await page.textContent('#folders li .path'), docs);
+  assert.equal(await page.textContent('#folders li .count'), '3 docs');
 });
 
-test('the settings page says so when the folder cannot be read', async () => {
-  await page.fill('#root', `${docs}/no-such-folder`);
-  await page.click('#save');
-  await page.waitForFunction(() => document.getElementById('status').textContent.startsWith("Can't read"));
-  await page.fill('#root', docs);
-  await page.click('#save');
-  await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('Indexed'));
+test('the settings page refuses a folder it cannot read, a repeat and an overlap', async () => {
+  await page.fill('#path', `${base}/no-such-folder`);
+  await page.click('#add');
+  await statusStarts("Can't read");
+  await page.fill('#path', docs);
+  await page.press('#path', 'Enter');
+  await statusStarts(`${docs} is already in the list`);
+  await page.fill('#path', join(docs, 'notes'));
+  await page.click('#add');
+  await statusStarts(`${docs}/notes overlaps ${docs}`);
+  await page.fill('#path', base);
+  await page.click('#add');
+  await statusStarts(`${base} overlaps ${docs}`);
+  assert.equal(await page.locator('#folders li').count(), 1);
+  await page.fill('#path', '   ');
+  await page.click('#add');
+  assert.equal(await page.locator('#folders li button').isEnabled(), true);
 });
 
 test('the popup lists docs, searches text and opens a hit in a tab', async () => {
   await page.goto(`${extensionUrl}popup.html`);
-  await page.waitForFunction(() => document.getElementById('status').textContent === '3 docs');
+  await popupStatus('3 docs');
   await page.fill('#query', 'zebra');
   assert.equal(await page.textContent('#status'), '1 of 3 docs');
   assert.equal(await page.textContent('#results li .name'), 'guide.design.md');
@@ -188,7 +226,7 @@ test('a fragment that is not valid percent-encoding does not break the page', as
   assert.equal(await page.evaluate(() => document.documentElement.className), 'mf-ready');
 });
 
-test('the popup picks up changed, new and deleted docs and skips a folder it cannot read', async () => {
+test('the popup picks up changed, new and deleted docs next to a folder it cannot read', async () => {
   await writeFile(join(docs, 'notes', 'other.md'), '# Other\n\nnow mentions a giraffe\n');
   await writeFile(join(docs, 'fresh.md'), '# Fresh\n');
   await rm(join(docs, 'notes', 'UPPER.MD'));
@@ -196,9 +234,7 @@ test('the popup picks up changed, new and deleted docs and skips a folder it can
   await chmod(join(docs, 'locked'), 0o000);
   try {
     await page.goto(`${extensionUrl}popup.html`);
-    await page.waitForFunction(() => document.getElementById('status').textContent === '3 docs · 1 unreadable', null, {
-      timeout: 15000,
-    });
+    await popupStatus('3 docs · 1 unreadable', '3 docs');
     const names = await page.locator('#results li .name').allTextContents();
     assert.deepEqual(names.sort(), ['fresh.md', 'guide.design.md', 'other.md']);
     await page.fill('#query', 'giraffe');
@@ -210,13 +246,149 @@ test('the popup picks up changed, new and deleted docs and skips a folder it can
 
 test('the selection stays on the same doc when a refresh changes the list', async () => {
   await page.goto(`${extensionUrl}popup.html`);
-  await page.waitForFunction(() => document.getElementById('status').textContent === '3 docs');
+  await popupStatus('3 docs');
   await writeFile(join(docs, 'newest.md'), '# Newest\n');
   await page.reload();
   await page.waitForSelector('#results li');
   await page.keyboard.press('ArrowDown');
   const selected = await page.textContent('#results li.active .name');
-  await page.waitForFunction(() => document.getElementById('status').textContent === '4 docs');
+  await popupStatus('4 docs');
   assert.equal(await page.textContent('#results li.active .name'), selected);
-  assert.equal(await page.textContent('#results li .name'), 'newest.md');
+  // Modified times have one-second resolution, so where the new doc lands among the recent ones is not fixed.
+  assert.ok((await page.locator('#results li .name').allTextContents()).includes('newest.md'));
+});
+
+test('the folder chooser walks folders and adds the chosen one', async () => {
+  await page.goto(`${extensionUrl}options.html`);
+  await page.click('#browse');
+  await page.waitForFunction((path) => document.getElementById('browser-path').textContent === path, base);
+  // The path shows at once; the listing follows.
+  await page.waitForSelector('#browser-list button');
+  const names = await page.locator('#browser-list button').allTextContents();
+  assert.deepEqual(names, ['docs', 'more-docs']);
+  await page.click('#browser-list button:text-is("more-docs")');
+  await page.waitForFunction((path) => document.getElementById('browser-path').textContent === path, moreDocs);
+  await page.click('#browser-list button:text-is("inner")');
+  await page.waitForFunction(() => document.getElementById('browser-message').textContent === 'No folders in here.');
+  await page.click('#browser-up');
+  await page.waitForFunction((path) => document.getElementById('browser-path').textContent === path, moreDocs);
+  await page.click('#browser-use');
+  await statusStarts('Added');
+  assert.equal(await page.textContent('#status'), `Added ${moreDocs}: 1 docs.`);
+  assert.equal(await page.locator('#browser').evaluate((dialog) => dialog.open), false);
+  assert.deepEqual(await page.locator('#folders li .path').allTextContents(), [docs, moreDocs]);
+});
+
+test('the folder chooser copes with a folder it cannot open and can be cancelled', async () => {
+  await chmod(join(docs, 'locked'), 0o000);
+  try {
+    await page.click('#browse');
+    await page.waitForFunction((path) => document.getElementById('browser-path').textContent === path, base);
+    await page.click('#browser-list button:text-is("docs")');
+    await page.waitForFunction((path) => document.getElementById('browser-path').textContent === path, docs);
+    await page.click('#browser-list button:text-is("locked")');
+    await page.waitForFunction(() => document.getElementById('browser-message').textContent !== '', null, {
+      timeout: 10000,
+    });
+    const shown = [await page.textContent('#browser-path'), await page.textContent('#browser-message')];
+    const refused = [docs, `Can't open ${docs}/locked.`];
+    const seenAsEmpty = [`${docs}/locked`, 'No folders in here.'];
+    assert.ok([refused, seenAsEmpty].some((state) => state.join() === shown.join()), shown.join());
+    await page.click('#browser-cancel');
+    assert.equal(await page.locator('#folders li').count(), 2);
+  } finally {
+    await chmod(join(docs, 'locked'), 0o755);
+  }
+});
+
+test('the popup searches every folder and says which one a doc is from', async () => {
+  await page.goto(`${extensionUrl}popup.html`);
+  await popupStatus('5 docs');
+  await page.fill('#query', 'extra');
+  assert.equal(await page.textContent('#results li .name'), 'extra.md');
+  assert.equal(await page.textContent('#results li .dir'), 'more-docs · Extra');
+  await page.fill('#query', 'other.md');
+  assert.equal(await page.textContent('#results li .dir'), 'docs/notes · Other');
+});
+
+test('a folder that disappeared is reported while the others are still searched', async () => {
+  await rm(moreDocs, { recursive: true });
+  await page.reload();
+  await popupStatus("5 docs · can't read more-docs");
+  await page.fill('#query', 'giraffe');
+  assert.equal(await page.textContent('#results li .name'), 'other.md');
+});
+
+test('removing a folder in settings takes its docs out of the search', async () => {
+  await page.goto(`${extensionUrl}options.html`);
+  await page.click('#folders li:has(.path:text-is("' + moreDocs + '")) button');
+  await statusStarts('Removed');
+  assert.deepEqual(await page.locator('#folders li .path').allTextContents(), [docs]);
+  await page.click('#rebuild');
+  await statusStarts('Indexed');
+  assert.equal(await page.textContent('#status'), 'Indexed 4 docs in 1 folders.');
+  await page.goto(`${extensionUrl}popup.html`);
+  await popupStatus('4 docs');
+  await page.fill('#query', 'newest');
+  assert.equal(await page.textContent('#results li .dir'), 'Newest');
+});
+
+test('adding the same folder twice at once lists it once', async () => {
+  await page.goto(`${extensionUrl}options.html`);
+  await page.click('#folders li button');
+  await statusStarts('Removed');
+  await page.fill('#path', docs);
+  await page.evaluate(() => {
+    document.getElementById('add').click();
+    document.getElementById('add').click();
+  });
+  await statusStarts('Added');
+  assert.deepEqual(await page.locator('#folders li .path').allTextContents(), [docs]);
+});
+
+test('rebuilding keeps the docs of a folder that cannot be read at that moment', async () => {
+  await rm(join(base, 'gone'), { recursive: true, force: true });
+  await mkdir(join(base, 'gone'));
+  await writeFile(join(base, 'gone', 'kept.md'), '# Kept\n');
+  await page.fill('#path', join(base, 'gone'));
+  await page.click('#add');
+  await statusStarts('Added');
+  await rm(join(base, 'gone'), { recursive: true });
+  await page.click('#rebuild');
+  await statusStarts('Indexed');
+  assert.equal(await page.textContent('#status'), `Indexed 4 docs in 1 folders. Can't read ${base}/gone.`);
+  assert.deepEqual(await page.locator('#folders li .count').allTextContents(), ['4 docs', '1 docs']);
+  await page.click('#folders li:nth-child(2) button');
+  await statusStarts('Removed');
+});
+
+test('the chooser offers nothing to use when its start folder cannot be opened', async () => {
+  await page.evaluate((missing) => chrome.storage.local.set({ roots: [missing] }), join(base, 'nowhere', 'deep', 'docs'));
+  await page.reload();
+  await page.click('#browse');
+  const cannotOpen = (path) =>
+    page.waitForFunction((text) => document.getElementById('browser-message').textContent === text, `Can't open ${path}.`);
+  await cannotOpen(join(base, 'nowhere', 'deep'));
+  assert.equal(await page.textContent('#browser-path'), join(base, 'nowhere', 'deep'));
+  assert.equal(await page.locator('#browser-use').isDisabled(), true);
+  // Up climbs through folders that are missing until one opens.
+  await page.click('#browser-up');
+  await cannotOpen(join(base, 'nowhere'));
+  assert.equal(await page.locator('#browser-use').isDisabled(), true);
+  await page.click('#browser-up');
+  await page.waitForFunction((path) => document.getElementById('browser-path').textContent === path, base);
+  await page.waitForSelector('#browser-list button');
+  assert.equal(await page.locator('#browser-use').isDisabled(), false);
+  await page.click('#browser-cancel');
+});
+
+test('a single folder stored by an earlier version is still searched', async () => {
+  await page.evaluate(async (root) => {
+    await chrome.storage.local.remove('roots');
+    await chrome.storage.local.set({ root });
+  }, docs);
+  await page.reload();
+  assert.deepEqual(await page.locator('#folders li .path').allTextContents(), [docs]);
+  await page.goto(`${extensionUrl}popup.html`);
+  await popupStatus('4 docs');
 });

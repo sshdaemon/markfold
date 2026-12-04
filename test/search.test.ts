@@ -99,3 +99,20 @@ test('a long line is cut around the match with ellipses', () => {
   assert.ok(snippet.includes('needle'));
   assert.ok(snippet.length <= 152, String(snippet.length));
 });
+
+test('a folder label leads the shown folder and can be searched', () => {
+  const docs = [...prepare([doc('a/one.md'), doc('top.md')], 'plans'), ...prepare([doc('a/two.md')], 'wiki')];
+  assert.deepEqual(
+    docs.map((prepared) => prepared.dir),
+    ['plans/a', 'plans', 'wiki/a'],
+  );
+  assert.deepEqual(
+    search(docs, 'wiki', 10).hits.map((hit) => hit.doc.path),
+    ['a/two.md'],
+  );
+});
+
+test('a folder labelled archive does not make its docs archived', () => {
+  const [labelled, real] = [...prepare([doc('a.md')], 'archive'), ...prepare([doc('archive/b.md')], 'plans')];
+  assert.deepEqual([labelled?.archived, real?.archived], [false, true]);
+});

@@ -17,6 +17,7 @@ type Field = (typeof FIELD_SCORES)[number][0];
 
 export interface SearchDoc extends IndexedDoc {
   name: string;
+  /** The folder shown and searched: the path below the searched folder, after that folder's label if it has one. */
   dir: string;
   /** The middle part of a `name.kind.md` file name, or empty. */
   kind: string;
@@ -35,17 +36,22 @@ export interface SearchResult {
   hits: Hit[];
 }
 
-export function prepare(files: IndexedDoc[]): SearchDoc[] {
+/**
+ * Splits each path and makes the lower-case copies the search reads. With several
+ * folders searched, the label says which one the files are from and leads their `dir`.
+ */
+export function prepare(files: IndexedDoc[], folderLabel = ''): SearchDoc[] {
   return files.map((file) => {
     const slash = file.path.lastIndexOf('/');
     const name = file.path.slice(slash + 1);
-    const dir = file.path.slice(0, Math.max(slash, 0));
+    const below = file.path.slice(0, Math.max(slash, 0));
+    const dir = [folderLabel, below].filter(Boolean).join('/');
     return {
       ...file,
       name,
       dir,
       kind: /\.([a-z-]+)\.(md|markdown)$/i.exec(name)?.[1] ?? '',
-      archived: dir === ARCHIVE_FOLDER || dir.startsWith(`${ARCHIVE_FOLDER}/`),
+      archived: below === ARCHIVE_FOLDER || below.startsWith(`${ARCHIVE_FOLDER}/`),
       lower: {
         name: name.toLowerCase(),
         dir: dir.toLowerCase(),

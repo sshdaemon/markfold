@@ -1,33 +1,118 @@
 :root {
   color-scheme: light dark;
+  --muted: #6b7280;
+  --border: #8884;
+  --hover: #8882;
 }
 
 body {
-  max-width: 640px;
+  max-width: 680px;
   margin: 40px auto;
   padding: 0 20px;
   font: 14px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
-label {
-  display: block;
-  margin-bottom: 6px;
-  font-weight: 600;
+h2 {
+  margin: 24px 0 8px;
+  font-size: 15px;
 }
 
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+button,
 input {
-  width: 100%;
-  padding: 8px;
+  padding: 6px 12px;
   font: inherit;
 }
 
-button {
-  margin: 12px 8px 0 0;
-  padding: 6px 14px;
-  font: inherit;
+#folders li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+#folders .path {
+  flex: 1;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+
+#folders .count,
+#folders .empty,
+#status,
+#browser-message {
+  color: var(--muted);
+}
+
+.add {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.add input {
+  flex: 1;
 }
 
 #status {
-  margin-top: 14px;
-  color: gray;
+  min-height: 1.5em;
+  margin: 12px 0;
+}
+
+#browser {
+  width: 520px;
+  max-width: 90vw;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+#browser h2 {
+  margin-top: 0;
+}
+
+#browser-path {
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+
+#browser-list {
+  height: 280px;
+  margin: 8px 0;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+#browser-list button {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+#browser-list button:hover {
+  background: var(--hover);
+}
+
+#browser-message {
+  min-height: 1.5em;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.spacer {
+  flex: 1;
 }

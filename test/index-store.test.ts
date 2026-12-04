@@ -104,7 +104,7 @@ test('a new file is added, and that counts as a change', async () => {
   assert.equal(refresh.changed, true);
 });
 
-test('an index built for another folder still lists that folder; the caller decides what to pass', async () => {
+test('an empty folder gives an empty index', async () => {
   const refresh = await buildIndex(ROOT, null, disk({}).read);
   assert.deepEqual(refresh, { index: { root: ROOT, files: [] }, changed: false, skipped: 0 });
 });

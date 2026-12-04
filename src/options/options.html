@@ -7,11 +7,28 @@
   </head>
   <body>
     <h1>Markfold</h1>
-    <label for="root">Folder to search</label>
-    <input id="root" type="text" spellcheck="false" placeholder="/Users/you/docs" />
-    <button id="save">Save</button>
-    <button id="rebuild">Rebuild index</button>
+    <h2>Folders to search</h2>
+    <ul id="folders"></ul>
+    <div class="add">
+      <input id="path" type="text" spellcheck="false" placeholder="/Users/you/docs" aria-label="Folder path" />
+      <button id="add">Add</button>
+      <button id="browse">Browse…</button>
+    </div>
     <div id="status"></div>
+    <button id="rebuild">Rebuild index</button>
+
+    <dialog id="browser">
+      <h2>Choose a folder</h2>
+      <div id="browser-path"></div>
+      <ul id="browser-list"></ul>
+      <div id="browser-message"></div>
+      <div class="actions">
+        <button id="browser-up">Up</button>
+        <span class="spacer"></span>
+        <button id="browser-cancel">Cancel</button>
+        <button id="browser-use">Use this folder</button>
+      </div>
+    </dialog>
     <script src="options.js"></script>
   </body>
 </html>
