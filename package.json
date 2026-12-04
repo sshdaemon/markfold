@@ -1,0 +1,29 @@
+{
+  "name": "markfold",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Chrome extension that searches a folder of markdown docs and renders local markdown files, mermaid diagrams included.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/*.test.ts\"",
+    "e2e": "npm run build && node --test e2e/smoke.test.mjs",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.9",
+    "@types/markdown-it": "^14.2.0",
+    "@types/node": "^26.6.11",
+    "dompurify": "^3.5.1",
+    "esbuild": "^0.28.2",
+    "github-markdown-css": "^5.9.0",
+    "highlight.js": "^11.12.0",
+    "markdown-it": "^15.0.3",
+    "mermaid": "^12.4.1",
+    "playwright-core": "^1.65.2",
+    "typescript": "^7.0.2"
+  },
+  "license": "MIT"
+}
