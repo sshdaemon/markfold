@@ -7,14 +7,24 @@ export function slugify(text: string): string {
     .replace(/\s/g, '-');
 }
 
-/** Returns a function that gives each heading a unique anchor: `intro`, `intro-1`, `intro-2`. */
+/**
+ * Returns a function that gives each heading a unique anchor: `intro`, `intro-1`, `intro-2`.
+ * Like GitHub, it skips an anchor another heading already has, so `Notes`, `Notes`, `Notes 1`
+ * get `notes`, `notes-1`, `notes-1-1`.
+ */
 export function createSlugger(): (text: string) => string {
-  const used = new Map<string, number>();
+  const repeats = new Map<string, number>();
   return (text) => {
     const base = slugify(text) || 'section';
-    const seen = used.get(base) ?? 0;
-    used.set(base, seen + 1);
-    return seen > 0 ? `${base}-${seen}` : base;
+    let count = repeats.get(base) ?? 0;
+    let slug = base;
+    while (repeats.has(slug)) {
+      count += 1;
+      slug = `${base}-${count}`;
+    }
+    repeats.set(base, count);
+    repeats.set(slug, 0);
+    return slug;
   };
 }
 
