@@ -15,3 +15,8 @@ test('the slugger numbers repeated headings and names empty ones', () => {
   const slug = createSlugger();
   assert.deepEqual([slug('Intro'), slug('Intro'), slug('intro'), slug('!!!')], ['intro', 'intro-1', 'intro-2', 'section']);
 });
+
+test('the slugger skips an anchor another heading already has', () => {
+  const slug = createSlugger();
+  assert.deepEqual([slug('Notes'), slug('Notes'), slug('Notes 1'), slug('Notes')], ['notes', 'notes-1', 'notes-1-1', 'notes-2']);
+});

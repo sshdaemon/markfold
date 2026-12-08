@@ -4,9 +4,13 @@
   "private": true,
   "description": "Chrome extension that searches a folder of markdown docs and renders local markdown files, mermaid diagrams included.",
   "type": "module",
+  "bin": {
+    "markfold-export": "src/export/cli.ts"
+  },
   "scripts": {
     "build": "node build.mjs",
     "watch": "node build.mjs --watch",
+    "export": "node src/export/cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"test/*.test.ts\"",
     "e2e": "npm run build && node --test e2e/smoke.test.mjs",

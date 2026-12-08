@@ -66,12 +66,40 @@ Open a doc from the popup, drag a `.md` file into Chrome, or follow a link from 
 - **Theme.** Light or dark, following the system setting.
 - **Embedded HTML.** Tags such as `<details>` and `<br>` work. Anything that could run code is removed, along with style blocks and forms.
 
+## Export to HTML
+
+`markfold-export` turns a doc, or some of its sections, into an HTML page that can be sent or hosted anywhere, with its images in a folder beside it. It runs from the checkout and needs Node 24 or newer. `npm link` in the checkout puts it on your path.
+
+```bash
+markfold-export notes.design.md -o out/index.html
+```
+
+```bash
+markfold-export notes.design.md -s "Data model" -s "Rollout" -o out/index.html
+```
+
+```bash
+markfold-export notes.design.md --headings
+```
+
+- **Sections.** Each `-s` keeps one heading and everything under it, down to the next heading of the same or a higher level. A heading can be named by its text, its anchor, or a part of its text that only it has. A text that more than one heading has is named by its anchor with a `#` in front, such as `-s "#notes-1"`, which `--headings` shows next to it. A name that matches nothing, or more than one heading, fails and lists the doc's headings.
+- **Title.** The doc's first top-level heading becomes the page title. A file named `name.kind.md` gets `kind` as a label above it, which `-k` changes.
+- **Anchors.** Headings keep the anchors they have in the doc, in an excerpt too, so a link to `#rollout` means the same section on the page as in the doc.
+- **Diagrams and code.** Mermaid blocks are drawn in the browser, in the page's light or dark theme. Code blocks are coloured. Both load their library from a CDN, pinned to the versions installed here, and only when the doc has a diagram or a code block. If the library does not load, a diagram shows its source.
+- **Links.** Web links stay. Links to local files mean nothing off this disk, and so do links to a heading the page leaves out: their text stays and the link goes.
+- **Images.** Local images in PNG, JPEG, GIF, WebP or SVG up to 5 MB are copied to `images/` next to the page, which loads them from there. Other images, and every image when the page goes to stdout, are replaced by their alt text.
+- **Embedded HTML.** Only a short list of tags without attributes is kept, such as `<br>`, `<details>` and `<sup>`. Comments are dropped. Any other tag shows as text.
+- **Front matter** at the top of the file is left out.
+
+The page's size, the headings kept and their anchors, the images copied, and what was turned into text or left out are listed on stderr.
+
 ## Development
 
 | Command | What it does |
 |---|---|
 | `npm run build` | Bundles everything into `dist` |
 | `npm run watch` | Rebuilds the scripts and styles when a source file changes |
+| `npm run export -- <doc.md> …` | Same as `markfold-export`, without linking it |
 | `npm run typecheck` | Type-checks `src` and `test` |
 | `npm test` | Unit tests for the search, the folder listing and the other pure functions |
 | `npm run e2e` | Builds, loads the extension into Chromium and drives the popup, the settings page and the viewer |
@@ -86,6 +114,7 @@ src/
   popup/             the search popup
   options/           the settings page
   viewer/            the content script that renders markdown pages
+  export/            the markfold-export command
   shared/            folder listing, index, search, settings
 static/icons/
 test/                unit tests
