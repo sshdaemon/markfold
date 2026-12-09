@@ -58,15 +58,17 @@ export function openZoom(original: SVGSVGElement): void {
     overlay.addEventListener('pointercancel', () => drag.abort(), { once: true });
   }
 
-  function onKeyDown(event: KeyboardEvent): void {
-    if (event.key !== 'Escape') return;
+  const open = new AbortController();
+  function close(): void {
     overlay.remove();
-    document.removeEventListener('keydown', onKeyDown);
+    open.abort();
   }
 
   overlay.addEventListener('wheel', onWheel, { passive: false });
   overlay.addEventListener('pointerdown', onPointerDown);
   overlay.addEventListener('dblclick', fit);
-  document.addEventListener('keydown', onKeyDown);
+  document.addEventListener('keydown', (event) => event.key === 'Escape' && close(), { signal: open.signal });
+  // The clone keeps the old theme's colours; the page redraws its diagrams, so the overlay closes.
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', close, { signal: open.signal });
   fit();
 }

@@ -188,6 +188,19 @@ test('a diagram opens full screen and closes with Escape', async () => {
   assert.equal(await page.locator('.mf-zoom').count(), 0);
 });
 
+test('diagrams are drawn again when the system theme changes', async () => {
+  const nodeFill = () => page.evaluate(() => getComputedStyle(document.querySelector('.mf-diagram .node rect')).fill);
+  const light = await nodeFill();
+  // Shorter than the reload check, so only the theme listener can pass it.
+  const soon = { timeout: 1000 };
+  await page.click('.mf-diagram');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForFunction((was) => getComputedStyle(document.querySelector('.mf-diagram .node rect')).fill !== was, light, soon);
+  assert.equal(await page.locator('.mf-zoom').count(), 0);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForFunction((was) => getComputedStyle(document.querySelector('.mf-diagram .node rect')).fill === was, light, soon);
+});
+
 test('the outline can be hidden and stays hidden on the next page', async () => {
   await page.click('.mf-outline-toggle');
   assert.equal(await page.locator('.mf-outline').isVisible(), false);
