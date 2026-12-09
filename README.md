@@ -84,6 +84,7 @@ markfold-export notes.design.md --headings
 
 - **Sections.** Each `-s` keeps one heading and everything under it, down to the next heading of the same or a higher level. A heading can be named by its text, its anchor, or a part of its text that only it has. A text that more than one heading has is named by its anchor with a `#` in front, such as `-s "#notes-1"`, which `--headings` shows next to it. A name that matches nothing, or more than one heading, fails and lists the doc's headings.
 - **Title.** The doc's first top-level heading becomes the page title. A file named `name.kind.md` gets `kind` as a label above it, which `-k` changes.
+- **Look.** The page looks like the viewer, in light or dark. A page with second- or third-level headings gets a Contents panel on the left that lists them and marks the section being read. On a narrow screen the panel sits above the text.
 - **Anchors.** Headings keep the anchors they have in the doc, in an excerpt too, so a link to `#rollout` means the same section on the page as in the doc.
 - **Diagrams and code.** Mermaid blocks are drawn in the browser, in the page's light or dark theme. Code blocks are coloured. Both load their library from a CDN, pinned to the versions installed here, and only when the doc has a diagram or a code block. If the library does not load, a diagram shows its source.
 - **Links.** Web links stay. Links to local files mean nothing off this disk, and so do links to a heading the page leaves out: their text stays and the link goes.

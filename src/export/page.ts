@@ -10,56 +10,57 @@ export interface PageOptions {
   date: string;
 }
 
-const MIN_SECTION_LINKS = 3;
 
 const STYLE = `/*
-VOICE: calm technical document, conclusion first, nothing decorative
-IDEA: a printed engineering spec on good paper
-PICTURE: the doc's own diagrams, drawn large inside the column
-COLOUR and TYPE: white and aluminium, black ink, one orange pointer; Geist and Geist Mono
-LAYOUT: aluminium title band, one row of section links, a 760px reading column
+The same look as the Markfold viewer: GitHub's colours and type, 17px text in a 920px column,
+and a sticky Contents panel on the left that marks the section being read.
 */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#141517);--band:light-dark(#e9eaec,#1d1f22);--ink:light-dark(#17181a,#e8e9eb);--muted:light-dark(#5b5f66,#a3a7ae);--rule:light-dark(#dcdde0,#2e3135);--code:light-dark(#f4f5f6,#1b1d20);--accent:#ff4f00;--k:light-dark(#b42318,#ff8a7a);--s:light-dark(#0b6b3a,#7ee2a8);--c:light-dark(#6e7781,#8b949e);--n:light-dark(#0550ae,#79c0ff);--t:light-dark(#6639ba,#d2a8ff)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1117);--panel:light-dark(#f6f8fa,#010409);--ink:light-dark(#1f2328,#f0f6fc);--muted:light-dark(#59636e,#9198a1);--rule:light-dark(#d1d9e0,#3d444d);--code:light-dark(#f6f8fa,#151b23);--chip:light-dark(#818b981f,#656c7633);--hover:light-dark(rgb(208 215 222/.45),rgb(101 108 118/.2));--current:light-dark(#0969da,#4493f8);--current-bg:light-dark(rgb(9 105 218/.09),rgb(68 147 248/.12));--k:light-dark(#cf222e,#ff7b72);--s:light-dark(#0a3069,#a5d6ff);--c:light-dark(#59636e,#9198a1);--n:light-dark(#0550ae,#79c0ff);--t:light-dark(#8250df,#d2a8ff);--sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;--mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Geist,system-ui,sans-serif;overflow-x:clip}
 html{scroll-padding-top:24px}
-.band{background:var(--band);padding:clamp(28px,5vw,56px) max(5vw,16px) clamp(22px,3vw,32px)}
-.band>div,.toc,main{max-width:760px;margin:0 auto}
-.kind{font-size:13px;color:var(--muted);margin:0 0 10px;display:flex;gap:8px;align-items:center}
-.kind::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--accent)}
-h1{font-size:clamp(30px,4.6vw,46px);line-height:1.05;font-weight:600;letter-spacing:-.02em;margin:0;text-wrap:balance}
-.meta{color:var(--muted);font-size:14px;margin:14px 0 0}
-.toc{display:flex;flex-wrap:wrap;gap:6px 18px;padding:14px max(5vw,16px,calc((100% - 760px) / 2));border-bottom:1px solid var(--rule);font-size:14px;max-width:none}
-.toc a{color:var(--muted);text-decoration:none;padding:4px 0}.toc a:hover,.toc a:focus-visible{color:var(--ink);text-decoration:underline;text-decoration-color:var(--accent)}
-main{padding:12px max(5vw,16px) 72px;max-width:calc(760px + 10vw)}
-main>*{max-width:760px;margin-left:auto;margin-right:auto}
-h2,h3,h4,h5,h6{line-height:1.2;font-weight:600;margin:1.9em auto .55em}
-h2{font-size:26px;letter-spacing:-.01em;padding-top:.4em;border-top:1px solid var(--rule)}
-h3{font-size:20px}h4,h5,h6{font-size:16.5px}
-p,ul,ol,blockquote,details{margin-top:0;margin-bottom:1em}
-li+li{margin-top:.25em}li>p{margin:0}
-a{color:inherit;text-decoration-color:var(--accent);text-underline-offset:2px}
-blockquote{border-left:3px solid var(--accent);padding:2px 0 2px 16px;color:var(--muted)}
-hr{border:0;border-top:1px solid var(--rule);margin:2em auto}
-code{font:.88em/1.5 "Geist Mono",ui-monospace,monospace;background:var(--code);padding:.1em .35em;border-radius:4px;overflow-wrap:anywhere}
-pre{background:var(--code);border-radius:8px;padding:14px 16px;overflow-x:auto;margin:0 auto 1.2em}
-pre code{background:none;padding:0;font-size:13.5px;overflow-wrap:normal}
-pre.mermaid{background:none;padding:8px 0;text-align:center}
+body{margin:0;display:flex;background:var(--bg);color:var(--ink);font:17px/1.7 var(--sans);overflow-x:clip}
+.toc{position:sticky;top:0;flex:none;width:300px;height:100vh;padding:32px 14px;overflow-y:auto;border-right:1px solid var(--rule);background:var(--panel);font-size:14.5px;line-height:1.4;scrollbar-width:thin}
+.toc::before{content:"Contents";display:block;margin:0 10px 10px;color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.toc a{position:relative;display:block;margin:1px 0;padding:5px 10px 5px 18px;border-radius:6px;color:var(--muted);text-decoration:none;overflow-wrap:anywhere;transition:background-color .12s,color .12s}
+.toc a.top{margin-bottom:6px;padding-left:10px;color:var(--ink);font-size:15.5px;font-weight:600}
+.toc a.level-3{padding-left:34px;font-size:13.5px}
+.toc a:hover{background:var(--hover);color:var(--ink)}
+.toc a.current{background:var(--current-bg);color:var(--current);font-weight:600}
+.toc a.current::before{content:"";position:absolute;top:6px;bottom:6px;left:0;width:3px;border-radius:2px;background:var(--current)}
+main{flex:1;padding:56px 56px 160px}
+main>*{max-width:920px;margin-left:auto;margin-right:auto}
+.kind{margin:0 0 6px;color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+h1{margin:0;padding-bottom:.3em;border-bottom:1px solid var(--rule);font-size:2.1em;line-height:1.3;font-weight:600;text-wrap:balance}
+.meta{margin:10px auto 24px;color:var(--muted);font-size:14px}
+h2,h3,h4,h5,h6{margin-top:24px;margin-bottom:16px;font-weight:600;line-height:1.3}
+h2{padding-bottom:.3em;border-bottom:1px solid var(--rule);font-size:1.5em}
+h3{font-size:1.25em}h4{font-size:1em}h5{font-size:.875em}h6{font-size:.85em;color:var(--muted)}
+p,ul,ol,blockquote,details{margin-top:0;margin-bottom:16px}
+ul,ol{padding-left:2em}li+li{margin-top:.25em}li>p{margin:0}
+a{color:var(--current);text-decoration:none}main a:hover{text-decoration:underline}
+blockquote{margin-left:auto;padding:0 1em;border-left:.25em solid var(--rule);color:var(--muted)}
+hr{height:.25em;margin:24px auto;border:0;background:var(--rule)}
+code{padding:.2em .4em;border-radius:6px;background:var(--chip);font:.85em/1.5 var(--mono);overflow-wrap:anywhere}
+pre{margin:0 auto 16px;padding:16px;overflow-x:auto;border-radius:8px;background:var(--code);font-size:14px;line-height:1.55}
+pre code{padding:0;background:none;font-size:inherit;overflow-wrap:normal}
+pre.mermaid{padding:8px 0;background:none;text-align:center}
 .drawing pre.mermaid:not([data-processed]){font-size:0;color:transparent}
 pre.mermaid svg{max-width:100%;height:auto}
-.scroll{overflow-x:auto;margin:0 auto 1.2em}
-table{border-collapse:collapse;width:100%;font-size:14.5px}
-th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule)}
-th{font-weight:600;border-bottom:2px solid var(--ink)}
+.scroll{overflow-x:auto;margin:0 auto 16px}
+table{border-collapse:collapse;font-size:15.5px}
+th,td{padding:6px 13px;border:1px solid var(--rule);text-align:left;vertical-align:top}
+th{font-weight:600}tr:nth-child(2n){background:var(--panel)}
 img{max-width:100%;height:auto}
 summary{cursor:pointer;font-weight:500}
 .hljs-keyword,.hljs-selector-tag,.hljs-meta{color:var(--k)}.hljs-string,.hljs-regexp,.hljs-addition{color:var(--s)}
-.hljs-comment,.hljs-quote{color:var(--c);font-style:italic}.hljs-number,.hljs-literal,.hljs-attr,.hljs-variable{color:var(--n)}
+.hljs-comment,.hljs-quote{color:var(--c)}.hljs-number,.hljs-literal,.hljs-attr,.hljs-variable{color:var(--n)}
 .hljs-title,.hljs-type,.hljs-built_in,.hljs-class{color:var(--t)}.hljs-deletion{color:var(--k)}
-@media(max-width:600px){body{font-size:16px}h2{font-size:22px}table{font-size:13px}}`;
+@media(max-width:900px){body{display:block}.toc{position:static;width:auto;height:auto;padding:20px 14px;border-right:0;border-bottom:1px solid var(--rule)}main{padding:32px 20px 96px}}
+@media(max-width:600px){body{font-size:16px}table{font-size:14px}}
+@media print{.toc{display:none}}`;
 
-/** Draws the diagrams in the viewer's theme, again when it changes, and colours code blocks. */
+/** Draws the diagrams in the viewer's theme, again when it changes, colours code blocks and marks the section being read. */
 const SCRIPT = `{
 const root=document.documentElement;
 const dark=()=>root.dataset.theme?root.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
@@ -72,12 +73,20 @@ const draw=()=>{
   drawnDark=dark();
   root.classList.add('drawing');
   for(const b of blocks){b.removeAttribute('data-processed');b.textContent=b.dataset.src}
-  mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:drawnDark?'dark':'default',fontFamily:'Geist, system-ui, sans-serif'});
+  mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:drawnDark?'dark':'default'});
   mermaid.run({nodes:blocks,suppressErrors:true});
 };
 draw();
 const themeWatch=new MutationObserver(draw);themeWatch.observe(root,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+const links=[...document.querySelectorAll('.toc a')];
+// The title's entry is the bare "#", the top of the page.
+const target=(link)=>{if(!link.hash)return document.querySelector('main>header');try{return document.getElementById(decodeURIComponent(link.hash.slice(1)))}catch{return null}};
+const mark=()=>{
+  const current=links.findLast((link)=>{const heading=target(link);return heading!==null&&heading.getBoundingClientRect().top<100});
+  for(const link of links)link.classList.toggle('current',link===current);
+};
+if(links.length){addEventListener('scroll',mark,{passive:true});mark()}
 }`;
 
 function searchText(rendered: Rendered, options: PageOptions): string {
@@ -89,9 +98,9 @@ function searchText(rendered: Rendered, options: PageOptions): string {
 export function buildPage(rendered: Rendered, options: PageOptions): string {
   const title = escapeHtml(rendered.title);
   const sectionLinks =
-    rendered.sections.length >= MIN_SECTION_LINKS
-      ? `<nav class="toc scroll" aria-label="Sections">${rendered.sections
-          .map((section) => `<a href="#${escapeHtml(section.id)}">${escapeHtml(section.text)}</a>`)
+    rendered.sections.length > 0
+      ? `<nav class="toc" aria-label="Contents"><a class="top" href="#">${title}</a>${rendered.sections
+          .map((section) => `<a class="level-${section.level}" href="#${escapeHtml(section.id)}">${escapeHtml(section.text)}</a>`)
           .join('')}</nav>`
       : '';
   const kind = options.kind ? `<p class="kind">${escapeHtml(options.kind)}</p>` : '';
@@ -109,17 +118,14 @@ export function buildPage(rendered: Rendered, options: PageOptions): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
 <meta name="claude:search" content="${escapeHtml(searchText(rendered, options))}">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <style>
 ${STYLE}
 </style>
 </head>
 <body>
-<header class="band"><div>${kind}<h1>${title}</h1><p class="meta">${escapeHtml(options.date)}${excerpt}</p></div></header>
 ${sectionLinks}
 <main>
+<header>${kind}<h1>${title}</h1><p class="meta">${escapeHtml(options.date)}${excerpt}</p></header>
 ${rendered.body}</main>
 ${libraries}
 <script>${SCRIPT}</script>

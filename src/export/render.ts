@@ -28,8 +28,8 @@ export interface Rendered {
   excerpt: string[];
   /** Their anchors, which tell apart headings with the same text. */
   excerptAnchors: string[];
-  /** The second-level headings of what was rendered, for the section links. */
-  sections: { id: string; text: string }[];
+  /** The second- and third-level headings of what was rendered, for the contents panel. */
+  sections: { id: string; text: string; level: number }[];
   diagrams: number;
   /** Local images the page loads, to be written next to it. */
   images: PageImage[];
@@ -228,9 +228,8 @@ function rewrite(tokens: Token[], options: RenderOptions, result: Rendered): voi
     }
   };
   tokens.forEach((token, i) => {
-    if (token.type === 'heading_open' && token.tag === 'h2') {
-      result.sections.push({ id: String(token.attrGet('id')), text: inlineText(tokens[i + 1]) });
-    }
+    const level = token.type === 'heading_open' ? Number(token.tag.slice(1)) : 0;
+    if (level === 2 || level === 3) result.sections.push({ id: String(token.attrGet('id')), text: inlineText(tokens[i + 1]), level });
     if (token.type === 'fence' && token.info.trim().split(/\s+/)[0] === 'mermaid') result.diagrams += 1;
     const openLinks: boolean[] = [];
     for (const child of token.children ?? []) {
