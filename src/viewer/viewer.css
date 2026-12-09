@@ -5,18 +5,27 @@
 :root {
   color-scheme: light dark;
   --mf-bg: #fff;
+  --mf-panel: #f6f8fa;
+  --mf-ink: #1f2328;
   --mf-muted: #59636e;
   --mf-border: #d1d9e0;
+  --mf-hover: rgb(208 215 222 / 0.45);
   --mf-current: #0969da;
-  --mf-outline-width: 270px;
+  --mf-current-bg: rgb(9 105 218 / 0.09);
+  --mf-outline-width: 300px;
+  --mf-ui-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --mf-bg: #0d1117;
+    --mf-panel: #010409;
+    --mf-ink: #f0f6fc;
     --mf-muted: #9198a1;
     --mf-border: #3d444d;
+    --mf-hover: rgb(101 108 118 / 0.2);
     --mf-current: #4493f8;
+    --mf-current-bg: rgb(68 147 248 / 0.12);
   }
 }
 
@@ -42,10 +51,23 @@ html:has(.mf-outline:empty) {
   flex: none;
   width: var(--mf-outline-width);
   height: 100vh;
-  padding: 48px 12px 24px 16px;
+  padding: 60px 14px 32px;
   overflow-y: auto;
   border-right: 1px solid var(--mf-border);
-  font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: var(--mf-panel);
+  font: 14.5px/1.4 var(--mf-ui-font);
+  scrollbar-width: thin;
+}
+
+.mf-outline::before {
+  content: 'Contents';
+  display: block;
+  margin: 0 10px 10px;
+  color: var(--mf-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 html.mf-no-outline .mf-outline,
@@ -54,56 +76,110 @@ html.mf-no-outline .mf-outline,
 }
 
 .mf-outline a {
+  position: relative;
   display: block;
-  padding: 3px 6px;
-  overflow: hidden;
-  border-radius: 4px;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-radius: 6px;
   color: var(--mf-muted);
   text-decoration: none;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+.mf-outline a,
+.mf-outline-toggle {
+  transition: background-color 0.12s, color 0.12s;
 }
 
 .mf-outline a:hover,
+.mf-outline-toggle:hover {
+  background: var(--mf-hover);
+  color: var(--mf-ink);
+}
+
 .mf-outline a.mf-current {
+  background: var(--mf-current-bg);
   color: var(--mf-current);
+  font-weight: 600;
+}
+
+.mf-outline a.mf-current::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--mf-current);
 }
 
 .mf-outline .mf-level-1 {
+  margin-bottom: 6px;
+  color: var(--mf-ink);
+  font-size: 15.5px;
   font-weight: 600;
 }
 
 .mf-outline .mf-level-2 {
-  padding-left: 16px;
+  padding-left: 18px;
 }
 
 .mf-outline .mf-level-3 {
-  padding-left: 30px;
+  padding-left: 34px;
+  font-size: 13.5px;
 }
 
 .mf-outline-toggle {
   position: fixed;
-  top: 10px;
-  left: 12px;
+  top: 14px;
+  left: 16px;
   z-index: 2;
-  padding: 2px 8px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
   border: 1px solid var(--mf-border);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--mf-bg);
   color: var(--mf-muted);
-  font-size: 15px;
+  font-size: 17px;
   cursor: pointer;
 }
 
 .mf-main {
   flex: 1;
   min-width: 0;
-  padding: 40px 40px 120px;
+  padding: 56px 56px 160px;
 }
 
 .mf-article {
-  max-width: 980px;
+  max-width: 920px;
   margin: 0 auto;
+}
+
+/* Larger, roomier text than GitHub's 16px for long reading. */
+.mf-article.markdown-body {
+  font-size: 17px;
+  line-height: 1.7;
+}
+
+.mf-article.markdown-body :is(h1, h2, h3, h4) {
+  scroll-margin-top: 24px;
+  line-height: 1.3;
+}
+
+.mf-article.markdown-body h1 {
+  font-size: 2.1em;
+}
+
+.mf-article.markdown-body pre {
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.mf-article.markdown-body table {
+  font-size: 15.5px;
 }
 
 .mf-task {
@@ -121,7 +197,7 @@ html.mf-no-outline .mf-outline,
   position: relative;
   left: 50%;
   width: max-content;
-  max-width: calc(100vw - var(--mf-outline-width) - 80px);
+  max-width: calc(100vw - var(--mf-outline-width) - 112px);
   margin: 16px 0;
   transform: translateX(-50%);
   cursor: zoom-in;
@@ -170,7 +246,7 @@ html.mf-no-outline .mf-outline,
   border-radius: 12px;
   background: var(--mf-bg);
   color: var(--mf-muted);
-  font: 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font: 12px var(--mf-ui-font);
   pointer-events: none;
 }
 
