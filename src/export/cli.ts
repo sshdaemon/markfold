@@ -84,7 +84,7 @@ function main(): void {
     `${values.out ?? 'stdout'}: ${(Buffer.byteLength(page) / 1024).toFixed(1)} KB, title "${rendered.title}"`,
     rendered.excerpt.length ? `sections: ${rendered.excerpt.join(' | ')}` : 'whole doc',
     rendered.excerpt.length ? `anchors: ${rendered.excerptAnchors.join('|')}` : '',
-    `${rendered.diagrams} diagram(s), ${rendered.sections.length} second-level heading(s)`,
+    `${rendered.diagrams} diagram(s), ${rendered.sections.length} heading(s) in the contents`,
     ...rendered.images.map((image) => `image ${image.as} (${(image.bytes / 1024).toFixed(0)} KB) from ${image.path}`),
     rendered.droppedLinks.length ? `links made plain text: ${rendered.droppedLinks.join(', ')}` : '',
     rendered.droppedImages.length ? `images left out: ${rendered.droppedImages.join(', ')}` : '',

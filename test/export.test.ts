@@ -92,8 +92,8 @@ test('diagrams are left for the browser to draw and code keeps its language', ()
   assert.ok(rendered.body.includes('<pre class="mermaid">flowchart TB\n  a --&gt; b\n</pre>'));
   assert.ok(rendered.body.includes('<code class="language-sql">select 1;'));
   assert.deepEqual(
-    rendered.sections.map((section) => section.id),
-    ['1-data-model', '2-rollout', '3-open'],
+    rendered.sections.map((section) => `${section.level} ${section.id}`),
+    ['2 1-data-model', '3 queries', '2 2-rollout', '2 3-open'],
   );
 });
 
@@ -142,4 +142,17 @@ test('the page loads libraries only when the doc needs them and escapes the titl
   });
   assert.ok(full.includes('mermaid@1/dist/mermaid.min.js') && full.includes('highlight.js/2/highlight.min.js'));
   assert.ok(full.includes('Excerpt: Queries, 2. Rollout'));
+});
+
+test('the contents panel starts at the title and lists second- and third-level headings', () => {
+  const pageOptions = { mermaidVersion: '1', highlightVersion: '2', date: 'today' };
+  const doc = renderMarkdown('# T\n\n## Page top\n\n### Deep\n\n#### Deeper\n', options);
+  const page = buildPage(doc, pageOptions);
+  assert.ok(
+    page.includes(
+      '<nav class="toc" aria-label="Contents"><a class="top" href="#">T</a><a class="level-2" href="#page-top">Page top</a><a class="level-3" href="#deep">Deep</a></nav>',
+    ),
+  );
+  assert.equal(page.match(/id="page-top"/g)?.length, 1);
+  assert.ok(!buildPage(renderMarkdown('# T\n\nText.\n', options), pageOptions).includes('class="toc"'));
 });
