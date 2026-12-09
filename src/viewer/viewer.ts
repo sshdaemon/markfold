@@ -2,7 +2,7 @@ import MarkdownIt from 'markdown-it';
 import { create } from '../shared/dom.ts';
 import { READ_OWN_FILE, type ReadOwnFileReply, type ReadOwnFileRequest } from '../shared/messages.ts';
 import { highlightCode } from './code.ts';
-import { renderDiagrams, setUpDiagrams } from './diagrams.ts';
+import { type DiagramTheme, renderDiagrams } from './diagrams.ts';
 import { addHeadingIds, headingForHash } from './headings.ts';
 import { fillOutline, markCurrentHeading } from './outline.ts';
 import { sanitize } from './sanitize.ts';
@@ -25,7 +25,9 @@ interface Page {
 
 const markdown = new MarkdownIt({ html: true, linkify: true });
 const root = document.documentElement;
+const darkScheme = matchMedia('(prefers-color-scheme: dark)');
 let shownText: string | null = null;
+let shownTheme: DiagramTheme | null = null;
 let rendering = false;
 
 async function readOwnFile(): Promise<string> {
@@ -40,14 +42,20 @@ function fileName(): string {
   return decodeURIComponent(location.pathname.split('/').pop() ?? '');
 }
 
+function diagramTheme(): DiagramTheme {
+  return darkScheme.matches ? 'dark' : 'default';
+}
+
 async function show(page: Page, text: string): Promise<void> {
+  const theme = diagramTheme();
   const content = sanitize(markdown.render(text));
   addHeadingIds(content);
   addTaskBoxes(content);
   highlightCode(content);
-  await renderDiagrams(content);
+  await renderDiagrams(content, theme);
   page.article.replaceChildren(content);
   shownText = text;
+  shownTheme = theme;
   document.title = page.article.querySelector('h1')?.textContent || fileName();
   fillOutline(page.outline, page.article);
 }
@@ -71,7 +79,7 @@ async function reloadIfChanged(page: Page): Promise<void> {
   rendering = true;
   try {
     const text = await readOwnFile();
-    if (text !== shownText) await show(page, text);
+    if (text !== shownText || diagramTheme() !== shownTheme) await show(page, text);
   } catch {
     // The file may be mid-save or gone. Keep what is on screen.
   } finally {
@@ -87,11 +95,12 @@ async function start(): Promise<void> {
   try {
     const [text, stored] = await Promise.all([readOwnFile(), chrome.storage.local.get(OUTLINE_HIDDEN_KEY)]);
     root.classList.toggle(NO_OUTLINE, stored[OUTLINE_HIDDEN_KEY] === true);
-    setUpDiagrams(matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default');
     const page = buildPage();
     await show(page, text);
     root.classList.add(READY);
     setInterval(() => void reloadIfChanged(page), RELOAD_INTERVAL_MS);
+    // The page's colours follow a system theme change on their own; the diagrams are drawn again.
+    darkScheme.addEventListener('change', () => void reloadIfChanged(page));
     headingForHash(location.hash)?.scrollIntoView();
   } catch (error) {
     console.error('Markfold could not render this file', error);

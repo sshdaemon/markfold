@@ -155,12 +155,12 @@ There is one trap. A content script runs in its own JavaScript world, and when i
 
 ### Diagrams
 
-Mermaid runs with `securityLevel: 'strict'` and the `default` or `dark` theme, chosen from the system setting when the page loads.
+Mermaid runs with `securityLevel: 'strict'` and the `default` or `dark` theme, following the system setting. When the system switches theme while a doc is open, the page's colours change through CSS, and the reload check sees the new theme and draws every diagram again: a drawing keeps the colours of the theme it was drawn in, so light-theme message text in a sequence diagram would vanish on the dark page.
 
 - **Size.** Mermaid normally sets a diagram to 100% width with a maximum. `useNaturalSize` gives the SVG the width and height of its view box instead. The stylesheet centres the block on the text column, lets it grow past the column and scales it down only when it would leave the window.
-- **Cache.** Drawings are kept in a map keyed by the diagram's source. On a reload only changed diagrams are drawn again, which also keeps the page from jumping while they render. After each render, drawings of diagrams the doc no longer has are dropped.
+- **Cache.** Drawings are kept in a map keyed by the theme and the diagram's source. On a reload only changed diagrams are drawn again, which also keeps the page from jumping while they render. After each render, drawings of diagrams the doc no longer has are dropped.
 - **Errors.** A block that fails to parse stays as source, with mermaid's message above it. The working nodes mermaid leaves in the page after a failure are removed.
-- **Zoom.** A click clones the SVG into a full-screen overlay. Zoom and position are one CSS transform. The wheel zooms around the pointer by keeping the point under it fixed.
+- **Zoom.** A click clones the SVG into a full-screen overlay. Zoom and position are one CSS transform. The wheel zooms around the pointer by keeping the point under it fixed. A theme change closes the overlay, since the clone keeps the old theme's colours.
 
 ### Reload
 
